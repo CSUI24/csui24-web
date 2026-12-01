@@ -42,15 +42,15 @@ export function formatCooldown(remainingMs: number) {
   return `${minutes} menit ${seconds} detik`;
 }
 
-function containsLink(value: string) {
-  return (
-    /https?:\/\/[^\s]+/i.test(value) ||
-    /www\.[^\s]+/i.test(value) ||
-    /\.(com|net|org|id|io|dev|xyz|me|co|ai|app|tv|gov|edu|biz|info)(?:\b|\/)/i.test(
-      value,
-    )
-  );
-}
+// function containsLink(value: string) {
+//   return (
+//     /https?:\/\/[^\s]+/i.test(value) ||
+//     /www\.[^\s]+/i.test(value) ||
+//     /\.(com|net|org|id|io|dev|xyz|me|co|ai|app|tv|gov|edu|biz|info)(?:\b|\/)/i.test(
+//       value,
+//     )
+//   );
+// }
 
 function assertSendable(input: MenfessCreateInput) {
   const totalLength = formatMenfessText(
@@ -82,12 +82,12 @@ function assertSendable(input: MenfessCreateInput) {
     );
   }
 
-  if ([input.to, input.from, input.message].some(containsLink)) {
-    throw new ApiError(
-      400,
-      "Input link are not allowed, if you want to send link, please contact one of ITDEV CSUI24 team",
-    );
-  }
+  // if ([input.to, input.from, input.message].some(containsLink)) {
+  //   throw new ApiError(
+  //     400,
+  //     "Input link are not allowed, if you want to send link, please contact one of ITDEV CSUI24 team",
+  //   );
+  // }
 
   if (process.env.SENDING_MENFESS === "false") {
     throw new ApiError(403, "Currently sending menfess is not allowed");
