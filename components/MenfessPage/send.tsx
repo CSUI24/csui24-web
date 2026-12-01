@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Clock3, ImagePlus, Plus, Send, X, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { getMenfessTextLength } from "@/lib/menfess-text";
+import { findFirstLink, type LinkPreview } from "@/lib/link-preview";
+import { LinkPreviewCard, LinkPreviewSkeleton } from "./LinkPreviewCard";
 import {
   Tooltip,
   TooltipContent,
@@ -74,6 +76,47 @@ const SendMenfess = ({
   const imageInputRef = useRef<HTMLInputElement>(null);
   const attachmentsRef = useRef<ImageAttachment[]>([]);
   const characterCount = getMenfessTextLength(from, to, message);
+  const detectedLink = findFirstLink(message);
+  const [linkPreview, setLinkPreview] = useState<{
+    link: string;
+    preview: LinkPreview | null;
+  } | null>(null);
+  const [dismissedLink, setDismissedLink] = useState<string | null>(null);
+  const showLinkPreview = detectedLink !== null && detectedLink !== dismissedLink;
+  const resolvedPreview =
+    linkPreview?.link === detectedLink ? linkPreview.preview : null;
+  // Bare domains can be false matches (e.g. "S.Kom"), so only explicit links
+  // show a loading skeleton; bare ones appear only once a preview exists.
+  const isLoadingPreview =
+    showLinkPreview &&
+    linkPreview?.link !== detectedLink &&
+    /^(?:https?:\/\/|www\.)/i.test(detectedLink);
+
+  useEffect(() => {
+    if (!detectedLink || detectedLink === dismissedLink) return;
+
+    const controller = new AbortController();
+    // Wait for typing to pause so a link being typed isn't fetched per keystroke.
+    const timer = setTimeout(async () => {
+      let preview: LinkPreview | null = null;
+      try {
+        const response = await fetch(
+          `/api/link-preview?url=${encodeURIComponent(detectedLink)}`,
+          { signal: controller.signal },
+        );
+        const body = await response.json();
+        if (response.ok && body.success) preview = body.data;
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      setLinkPreview({ link: detectedLink, preview });
+    }, 600);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [detectedLink, dismissedLink]);
 
   useEffect(() => {
     attachmentsRef.current = attachments;
@@ -410,6 +453,18 @@ const SendMenfess = ({
             value={message}
             disabled={isSubmitting}
           />
+          {showLinkPreview && (isLoadingPreview || resolvedPreview) && (
+            <div className="px-3 pb-3">
+              {resolvedPreview ? (
+                <LinkPreviewCard
+                  preview={resolvedPreview}
+                  onDismiss={() => setDismissedLink(detectedLink)}
+                />
+              ) : (
+                <LinkPreviewSkeleton />
+              )}
+            </div>
+          )}
           {isDraggingFiles && (
             <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#03045e]/75 text-sm font-medium text-white backdrop-blur-[2px]">
               Drop images to attach
