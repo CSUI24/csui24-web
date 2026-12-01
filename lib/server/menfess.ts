@@ -4,6 +4,7 @@ import { parsePositiveInt } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { getSsoSessionUser } from "@/lib/sso-session";
 import { formatMenfessText } from "@/lib/menfess-text";
+import { replaceLinks } from "@/lib/link-preview";
 import { sendMenfessToDiscord } from "@/lib/server/discord";
 import {
   hashGuestRequestIp,
@@ -52,6 +53,10 @@ export function formatCooldown(remainingMs: number) {
 //   );
 // }
 
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function assertSendable(input: MenfessCreateInput) {
   const totalLength = formatMenfessText(
     input.from,
@@ -69,11 +74,19 @@ function assertSendable(input: MenfessCreateInput) {
     .split(",")
     .map((word) => word.trim().toLowerCase())
     .filter(Boolean);
-  const containsProhibitedWord = blockedWords.some((word) =>
-    [input.to, input.from, input.message].some((field) =>
-      field.toLowerCase().includes(word),
-    ),
+  // Inside links, "-" and "_" join a word, so a random ID like "ab-tai_3x"
+  // can't match. "/", "." and "?" still separate, so "x.co/<word>" is caught.
+  const fields = [input.to, input.from, input.message].map((field) =>
+    replaceLinks(field, (link) => link.replace(/[-_]/g, "x")),
   );
+  const containsProhibitedWord = blockedWords.some((word) => {
+    // Whole words only: "tai" matches "tai" but not "detail" or "santai".
+    const pattern = new RegExp(
+      `(?<![\\p{L}\\p{N}])${escapeRegExp(word)}(?![\\p{L}\\p{N}])`,
+      "iu",
+    );
+    return fields.some((field) => pattern.test(field));
+  });
 
   if (containsProhibitedWord) {
     throw new ApiError(

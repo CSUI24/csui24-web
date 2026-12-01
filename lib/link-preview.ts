@@ -10,6 +10,12 @@ export type LinkPreview = {
 const LINK_PATTERN =
   /(?:https?:\/\/|www\.)[^\s<>"']+|\b(?:[a-z\d](?:[a-z\d-]*[a-z\d])?\.)+[a-z]{2,}(?:\/[^\s<>"']*)?/i;
 
+const LINK_PATTERN_GLOBAL = new RegExp(LINK_PATTERN.source, "gi");
+
+export function replaceLinks(text: string, replacer: (link: string) => string) {
+  return text.replace(LINK_PATTERN_GLOBAL, replacer);
+}
+
 export function findFirstLink(text: string) {
   const match = LINK_PATTERN.exec(text);
   if (!match) return null;
